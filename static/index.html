@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7fa">
+    <meta name="description" content="A clear daily view of historical service operations health.">
+    <title>OpsPulse · Service Operations Intelligence</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="page-header">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">OP</div>
+          <div>
+            <p class="eyebrow">Operations intelligence</p>
+            <h1>OpsPulse</h1>
+            <p class="header-subtitle">Service Operations Intelligence</p>
+          </div>
+        </div>
+        <div class="dataset-status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div>
+            <strong>Historical data</strong>
+            <span id="reporting-period">Loading reporting period…</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="filter-panel panel" aria-labelledby="filters-title">
+        <div class="section-heading filter-heading">
+          <div>
+            <p class="eyebrow">Explore the reporting window</p>
+            <h2 id="filters-title">Filters</h2>
+          </div>
+          <button class="button button-quiet" id="reset-filters" type="button">Reset filters</button>
+        </div>
+        <form id="filters-form" class="filters-grid">
+          <label class="field field-service">
+            <span>Service</span>
+            <select id="service-filter" name="service">
+              <option value="all">All services</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Start date</span>
+            <input id="start-date" name="start_date" type="date">
+          </label>
+          <label class="field">
+            <span>End date</span>
+            <input id="end-date" name="end_date" type="date">
+          </label>
+          <label class="field field-search">
+            <span>Search service or region</span>
+            <input id="search-filter" name="search" type="search" maxlength="100" placeholder="e.g. ap-south-1">
+          </label>
+          <button class="button button-primary apply-button" type="submit">Apply filters</button>
+        </form>
+        <p class="filter-error" id="filter-error" role="alert" hidden></p>
+      </section>
+
+      <section class="kpi-grid" aria-label="Selected period metrics" id="kpi-grid" aria-busy="true">
+        <article class="kpi-card panel">
+          <div class="kpi-label"><span class="kpi-icon icon-blue" aria-hidden="true">↗</span><span>Total requests</span></div>
+          <p class="kpi-value" id="kpi-requests">—</p>
+          <p class="kpi-meta" id="kpi-requests-meta">Across the selected observations</p>
+        </article>
+        <article class="kpi-card panel">
+          <div class="kpi-label"><span class="kpi-icon icon-amber" aria-hidden="true">%</span><span>Request-weighted error rate</span></div>
+          <p class="kpi-value" id="kpi-error-rate">—</p>
+          <p class="kpi-meta">Total errors ÷ total requests</p>
+        </article>
+        <article class="kpi-card panel">
+          <div class="kpi-label"><span class="kpi-icon icon-teal" aria-hidden="true">$</span><span>Reported cost · signed</span></div>
+          <p class="kpi-value" id="kpi-cost">—</p>
+          <p class="kpi-meta" id="kpi-cost-meta">Includes reported negative adjustments</p>
+        </article>
+      </section>
+
+      <section class="attention-panel panel" id="attention-panel" aria-labelledby="attention-title" aria-live="polite">
+        <div class="attention-symbol" aria-hidden="true">!</div>
+        <div class="attention-content">
+          <p class="eyebrow">Operational attention</p>
+          <h2 id="attention-title">Checking service health…</h2>
+          <div id="attention-detail" class="attention-detail"></div>
+          <p class="attention-note" id="attention-note"></p>
+        </div>
+      </section>
+
+      <section class="charts-grid" aria-label="Service trends">
+        <article class="chart-card panel">
+          <div class="section-heading chart-heading">
+            <div>
+              <p class="eyebrow">Daily trend</p>
+              <h2>Request-weighted error rate</h2>
+            </div>
+            <span class="unit-label">Percent</span>
+          </div>
+          <p class="chart-caption">Errors divided by requests for each day. The selected services are combined by request volume.</p>
+          <div class="chart-wrap" id="error-chart-wrap"><svg id="error-chart" viewBox="0 0 720 240" role="img" aria-label="Daily request-weighted error rate chart"></svg></div>
+        </article>
+        <article class="chart-card panel">
+          <div class="section-heading chart-heading">
+            <div>
+              <p class="eyebrow">Daily trend</p>
+              <h2>Median daily p95</h2>
+            </div>
+            <span class="unit-label">Milliseconds</span>
+          </div>
+          <p class="chart-caption">Median of available service daily p95 values on each date; missing values create gaps.</p>
+          <div class="chart-wrap" id="latency-chart-wrap"><svg id="latency-chart" viewBox="0 0 720 240" role="img" aria-label="Daily median of reported service p95 values in milliseconds"></svg></div>
+        </article>
+      </section>
+
+      <section class="table-card panel" aria-labelledby="services-title">
+        <div class="section-heading table-heading">
+          <div>
+            <p class="eyebrow">Performance by service</p>
+            <h2 id="services-title">Service summary</h2>
+            <p class="section-subtitle" id="service-table-subtitle">Median daily p95 uses only valid latency observations.</p>
+          </div>
+          <span class="table-count" id="table-count"></span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Service</th>
+                <th scope="col">Region</th>
+                <th scope="col" class="numeric">Requests</th>
+                <th scope="col" class="numeric">Error rate</th>
+                <th scope="col" class="numeric">Median daily p95</th>
+                <th scope="col" class="numeric">Reported cost · signed</th>
+                <th scope="col">7-day change</th>
+                <th scope="col">Signal</th>
+              </tr>
+            </thead>
+            <tbody id="service-table-body">
+              <tr><td colspan="8" class="table-message">Loading service observations…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="table-footnote">The overall KPI includes Unattributed records when All services is selected. Named-service rows exclude them.</p>
+      </section>
+
+      <section class="quality-card panel" aria-labelledby="quality-title">
+        <details id="quality-details">
+          <summary>
+            <span class="quality-summary-copy">
+              <span class="eyebrow">Data quality</span>
+              <strong id="quality-title">Review data notes</strong>
+            </span>
+            <span class="quality-count" id="quality-count">Loading</span>
+          </summary>
+          <div class="quality-content">
+            <p class="quality-intro" id="quality-intro"></p>
+            <div class="quality-issues" id="quality-issues"></div>
+          </div>
+        </details>
+      </section>
+
+      <footer class="page-footer">
+        <span>OpsPulse · historical daily aggregates</span>
+        <span>Latency values are daily service p95 summaries, not request-level distributions.</span>
+      </footer>
+      <div class="sr-only" id="app-status" role="status" aria-live="polite"></div>
+    </main>
+  </body>
+</html>
